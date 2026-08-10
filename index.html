@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ansible Playbook Builder</title>
+  <meta name="description" content="Web-UI zum Zusammenklicken von Ansible-Playbooks im YAML-Format.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9881;</text></svg>">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⚙</span>
+      <div>
+        <h1>Ansible Playbook Builder</h1>
+        <p class="tagline">Playbooks zusammenklicken statt YAML tippen &ndash; laeuft komplett im Browser.</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <label class="inline-field">
+        <span>Dateiname</span>
+        <input type="text" id="filename" value="playbook.yml" size="16">
+      </label>
+
+      <select id="template-select" title="Vorlage laden">
+        <option value="">Vorlage laden &hellip;</option>
+        <option value="leer">Leeres Playbook</option>
+        <option value="webserver">Nginx-Webserver</option>
+        <option value="docker">Docker-Host</option>
+        <option value="basis">Grundkonfiguration &amp; SSH-Haertung</option>
+      </select>
+
+      <button type="button" id="btn-copy" class="btn">YAML kopieren</button>
+      <button type="button" id="btn-download" class="btn primary">YAML herunterladen</button>
+      <button type="button" id="btn-export" class="btn ghost" title="Projekt als JSON sichern">Projekt sichern</button>
+      <button type="button" id="btn-import" class="btn ghost" title="Projekt aus JSON laden">Projekt laden</button>
+      <button type="button" id="btn-reset" class="btn ghost danger">Zuruecksetzen</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel panel-tree">
+      <h2 class="panel-title">Struktur</h2>
+      <div id="tree" class="tree"></div>
+    </section>
+
+    <section class="panel panel-editor">
+      <div id="editor" class="editor"></div>
+    </section>
+
+    <section class="panel panel-output">
+      <div class="output-head">
+        <h2 class="panel-title">YAML-Vorschau</h2>
+        <span id="stats" class="stats"></span>
+      </div>
+      <pre id="yaml-output" class="yaml"></pre>
+      <div id="issues" class="issues"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      Alle Daten bleiben lokal im Browser (localStorage). Vor dem Ausrollen empfiehlt sich
+      <code>ansible-playbook --syntax-check playbook.yml</code> und <code>ansible-lint</code>.
+    </p>
+  </footer>
+
+  <script src="assets/yaml.js"></script>
+  <script src="assets/modules.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
