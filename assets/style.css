@@ -10,6 +10,7 @@
   --muted: #667089;
   --accent: #2f6fd0;
   --accent-strong: #1f56ab;
+  --accent-soft: #e8f0fc;
   --danger: #c0392b;
   --ok-bg: #e7f6ec;
   --ok-text: #1d6b39;
@@ -30,6 +31,7 @@
     --muted: #97a1b7;
     --accent: #5b9bf5;
     --accent-strong: #7db0ff;
+    --accent-soft: #21304a;
     --danger: #ef6a5c;
     --ok-bg: #14301f;
     --ok-text: #7ede9f;
@@ -289,8 +291,53 @@ textarea { resize: vertical; min-height: 38px; }
 }
 
 .field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 4px; }
+.field-main { display: flex; flex-direction: column; gap: 3px; }
 .field-label { font-size: 13px; font-weight: 500; }
 .field-hint { font-size: 11px; color: var(--muted); }
+
+/* ------------------------------------------------------------ "Wozu?" */
+
+.why { margin-top: 4px; }
+
+.why summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 99px;
+  padding: 3px 10px;
+  transition: background .16s ease, color .16s ease;
+}
+
+.why summary::-webkit-details-marker { display: none; }
+
+.why summary::after {
+  content: '\203A';
+  display: inline-block;
+  transform: rotate(90deg);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.why[open] summary::after { transform: rotate(-90deg); }
+.why summary:hover { background: var(--accent); color: #fff; }
+
+.why p {
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+  max-width: 62ch;
+}
+
+.btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .section {
   margin: 12px 0;

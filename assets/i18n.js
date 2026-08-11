@@ -81,6 +81,14 @@
     ],
     'intro.hide': ['Ausblenden', 'Hide'],
 
+    /* ------------------------------------------------------- Erklärungen */
+    'why.toggle': ['Wozu?', 'Why?'],
+    'why.explainAll': ['Erklärungen', 'Explain'],
+    'why.explainTitle': [
+      'Alle Erklärungen auf einmal aufklappen',
+      'Expand all explanations at once'
+    ],
+
     /* --------------------------------------------------------- Werkzeuge */
     'toolbar.filename': ['Dateiname', 'File name'],
     'toolbar.template': ['Vorlage laden ...', 'Load template ...'],

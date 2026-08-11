@@ -139,7 +139,7 @@ async function run() {
   await page.waitForTimeout(60);
 
   var notifySection = page.locator('.section', { hasText: 'notify' }).last();
-  await notifySection.locator('summary').click();
+  await notifySection.locator('> summary').click();
   await notifySection.locator('input[type=checkbox]').first().check();
   await page.waitForTimeout(60);
 
@@ -193,6 +193,56 @@ async function run() {
   check('Stand überlebt einen Reload', restored.indexOf('name: Paket installieren') !== -1, restored);
 
   await page.screenshot({ path: path.join(OUT_DIR, 'screenshot.png'), fullPage: false });
+
+  console.log('Erklärungen');
+  // Play-Einstellungen anzeigen: dort haben alle Felder eine Erklärung.
+  await page.click('.tree-play .tree-title');
+  await page.waitForTimeout(80);
+
+  var whyCount = await page.locator('#editor .why').count();
+  check('Felder haben "Wozu?"-Erklärungen', whyCount >= 10, 'gefunden: ' + whyCount);
+  check('Erklärung ist zunächst zugeklappt',
+    (await page.locator('#editor .why[open]').count()) === 0);
+
+  var hostsWhy = page.locator('#editor .field', { hasText: 'Hosts' }).first().locator('.why');
+  check('Beschriftung lautet "Wozu?"', (await hostsWhy.locator('summary').textContent()) === 'Wozu?');
+  check('Erklärung erst nach Klick sichtbar', !(await hostsWhy.locator('p').isVisible()));
+
+  await hostsWhy.locator('summary').click();
+  await page.waitForTimeout(80);
+  var hostsText = await hostsWhy.locator('p').textContent();
+  check('Erklärung zu hosts nennt die Folge',
+    hostsText.indexOf('no hosts matched') !== -1, hostsText);
+
+  // Ein Klick auf die Erklärung darf nicht im Eingabefeld landen.
+  check('Klick auf "Wozu?" fokussiert kein Eingabefeld',
+    (await page.evaluate(function () {
+      var tag = document.activeElement ? document.activeElement.tagName : '';
+      return tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT';
+    })));
+
+  // Globaler Schalter
+  await page.click('#btn-explain');
+  await page.waitForTimeout(120);
+  var openCount = await page.locator('#editor .why[open]').count();
+  check('Schalter klappt alle Erklärungen auf', openCount === whyCount,
+    openCount + ' von ' + whyCount);
+  check('Schalter ist gedrückt', (await page.getAttribute('#btn-explain', 'aria-pressed')) === 'true');
+
+  // Modulspezifische Erklärungen am Task
+  await page.click('.tree-bucket >> nth=0 >> .tree-item-title >> nth=0');
+  await page.waitForTimeout(120);
+  var taskWhy = await page.textContent('#editor');
+  check('Task-Feld erklärt when', taskWhy.indexOf('skipped') !== -1);
+  check('Modulparameter erklärt state', taskWhy.indexOf('Zielzustand') !== -1);
+
+  await page.click('#btn-explain');
+  await page.waitForTimeout(120);
+  check('Schalter klappt wieder zu', (await page.locator('#editor .why[open]').count()) === 0);
+
+  // Wieder das Play auswählen, damit der folgende Abschnitt darauf aufsetzt.
+  await page.click('.tree-play .tree-title');
+  await page.waitForTimeout(80);
 
   console.log('Sprache');
   check('Beschreibung ist sichtbar', await page.isVisible('#intro .intro-body'));

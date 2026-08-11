@@ -15,8 +15,10 @@ Kein Server, kein Build-Schritt, keine externen Abhängigkeiten – reines HTML/
 Die Oberfläche ist zweisprachig (Deutsch/Englisch) und startet in der Sprache des
 Browsers; umschalten lässt sie sich jederzeit oben rechts über **DE/EN**.
 
-Wofür das Ganze gut ist, erklärt der aufklappbare Bereich **„Was ist das?"**
-direkt in der Anwendung.
+Jedes Feld trägt ein **„Wozu?"** – eine aufklappbare Erklärung, die sagt, wofür
+das Feld da ist und was passiert, wenn man es falsch oder gar nicht setzt. Der
+Schalter **Erklärungen** in der Kopfzeile klappt alle auf einmal auf. Wofür das
+Werkzeug insgesamt gut ist, steht im Bereich **„Was ist das?"**.
 
 ### Starten
 
@@ -48,6 +50,12 @@ greift allerdings nur über `http://` – Chrome blockiert Speicherzugriffe auf
   Wird ein Handler umbenannt, ziehen die `notify`-Verweise automatisch mit.
 - **Umsortieren, duplizieren, ausblenden**: ausgeblendete Tasks bleiben erhalten,
   landen aber nicht in der Ausgabe.
+- **Erklärungen pro Feld**: alle Play- und Task-Optionen sowie die
+  folgenreichen Modulparameter haben ein „Wozu?", das die Wirkung und die
+  typische Falle beschreibt – warum `changed_when: false` bei Lesebefehlen nötig
+  ist, warum ein `notify` nur bei einer echten Änderung feuert, warum `0644` in
+  Anführungszeichen gehört. Offensichtliche Felder wie `name` oder `path` bleiben
+  bewusst ohne Text.
 - **Live-Vorschau samt Prüfungen**: fehlende Pflichtfelder, namenlose Tasks,
   doppelte Handler-Namen und `notify`-Verweise ins Leere werden gemeldet.
 - **Vorlagen** als Startpunkt: Nginx-Webserver, Docker-Host, Grundkonfiguration
@@ -119,8 +127,10 @@ No server, no build step, no external dependencies – plain HTML/CSS/JS. The
 interface is bilingual (German/English) and starts in your browser's language;
 switch any time via **DE/EN** in the top right.
 
-The collapsible **"What is this?"** panel inside the app explains what the tool
-is for.
+Every field carries a **"Why?"** – a collapsible explanation of what the field is
+for and what happens if you get it wrong or leave it out. The **Explain** button
+in the header expands them all at once. The **"What is this?"** panel covers what
+the tool as a whole is for.
 
 ### Getting started
 
@@ -151,6 +161,11 @@ system, use **Save project** to keep your work.
   renaming a handler updates every `notify` reference automatically.
 - **Reorder, duplicate, exclude**: excluded tasks are kept but left out of the
   output.
+- **Per-field explanations**: every play and task option, plus the module
+  parameters with real consequences, carry a "Why?" describing the effect and the
+  typical trap – why `changed_when: false` is needed for read-only commands, why a
+  `notify` only fires on an actual change, why `0644` belongs in quotes. Obvious
+  fields such as `name` or `path` are deliberately left without text.
 - **Live preview with checks**: missing required fields, unnamed tasks, duplicate
   handler names and `notify` references pointing nowhere are reported.
 - **Templates** to start from: nginx web server, Docker host, baseline setup with
@@ -216,6 +231,7 @@ still recommended.
 index.html          Seitengerüst                      page skeleton
 assets/style.css    Layout und Theme                  layout and theme
 assets/i18n.js      Zweisprachige Texte               bilingual strings
+assets/why.js       "Wozu?"-Erklärungen                per-field explanations
 assets/yaml.js      YAML-Serializer                   YAML serializer
 assets/modules.js   Modulkatalog                      module catalogue
 assets/app.js       Zustand, Formulare, Vorschau      state, forms, preview
@@ -235,3 +251,11 @@ automatically.
 **Text ändern / changing text:** alle Oberflächentexte stehen in `assets/i18n.js`
 als `[deutsch, english]`. / all interface strings live in `assets/i18n.js` as
 `[German, English]` pairs.
+
+**Erklärung ergänzen / adding an explanation:** in `assets/why.js` unter dem
+Schlüssel `play.<feld>`, `task.<feld>`, `mod.<parameter>` (modulübergreifend) oder
+`<modulname>.<parameter>` (nur dieses Modul, sticht `mod.*` aus). Fehlt ein
+Eintrag, erscheint schlicht kein „Wozu?". / in `assets/why.js` under the key
+`play.<field>`, `task.<field>`, `mod.<parameter>` (all modules) or
+`<module>.<parameter>` (that module only, overriding `mod.*`). With no entry, no
+"Why?" is shown.

@@ -9,6 +9,10 @@
 
   var STORAGE_KEY = 'ansible-playbook-builder:v1';
   var INTRO_KEY = 'ansible-playbook-builder:intro';
+  var EXPLAIN_KEY = 'ansible-playbook-builder:explain';
+
+  // Globaler Schalter: klappt saemtliche "Wozu?"-Erklärungen auf einmal auf.
+  var explainAll = false;
   var uidCounter = 0;
 
   // Kurzformen: t() liefert einen Text in der aktiven Sprache,
@@ -458,12 +462,29 @@
 
   /* ------------------------------------------------------- Formular-Bausteine */
 
-  function labelled(labelText, control, hint) {
-    return el('label', { class: 'field' }, [
-      el('span', { class: 'field-label', text: labelText }),
-      control,
-      hint ? el('span', { class: 'field-hint', text: hint }) : null
+  // Die Erklärung steht bewusst ausserhalb des <label>: ein Klick innerhalb
+  // eines Labels wandert sonst an das Eingabefeld weiter.
+  function labelled(labelText, control, hint, why) {
+    return el('div', { class: 'field' }, [
+      el('label', { class: 'field-main' }, [
+        el('span', { class: 'field-label', text: labelText }),
+        control
+      ]),
+      hint ? el('span', { class: 'field-hint', text: hint }) : null,
+      whyBlock(why)
     ]);
+  }
+
+  // "Wozu?" - aufklappbare Erklärung im Stil des k8s-wizard.
+  function whyBlock(why) {
+    var pair = typeof why === 'string' ? window.AnsibleWhy.get(why) : why;
+    if (!pair) return null;
+    var details = el('details', { class: 'why' }, [
+      el('summary', { text: t('why.toggle') }),
+      el('p', { text: pick(pair) })
+    ]);
+    if (explainAll) details.open = true;
+    return details;
   }
 
   function textInput(value, onChange, placeholder) {
@@ -784,62 +805,63 @@
         play.name = value;
         touched();
         refreshTreeLabels();
-      }, t('editor.namePlaceholderPlay'))),
+      }, t('editor.namePlaceholderPlay')), null, 'play.name'),
       labelled(t('editor.hosts'), textInput(play.hosts, function (value) {
         play.hosts = value;
         touched();
         refreshTreeLabels();
-      }, 'all, webservers'), t('editor.hostsHint')),
+      }, 'all, webservers'), t('editor.hostsHint'), 'play.hosts'),
       labelled(t('editor.remoteUser'), textInput(play.remote_user, function (value) {
         play.remote_user = value;
         touched();
-      }, 'ansible')),
+      }, 'ansible'), null, 'play.remote_user'),
       labelled(t('editor.become'), boolInput(play.become, function (value) {
         play.become = value;
         touched();
-      })),
+      }), null, 'play.become'),
       labelled(t('editor.becomeUser'), textInput(play.become_user, function (value) {
         play.become_user = value;
         touched();
-      }, 'root')),
+      }, 'root'), null, 'play.become_user'),
       labelled(t('editor.gatherFacts'), boolInput(play.gather_facts, function (value) {
         play.gather_facts = value;
         touched();
-      }), t('editor.gatherFactsHint')),
+      }), t('editor.gatherFactsHint'), 'play.gather_facts'),
       labelled(t('editor.serial'), textInput(play.serial, function (value) {
         play.serial = value;
         touched();
-      }, '1 / 25%'), t('editor.serialHint')),
+      }, '1 / 25%'), t('editor.serialHint'), 'play.serial'),
       labelled(t('editor.strategy'), textInput(play.strategy, function (value) {
         play.strategy = value;
         touched();
-      }, 'linear / free'))
+      }, 'linear / free'), null, 'play.strategy')
     ]));
 
     editor.appendChild(section(t('editor.vars'), dictInput(play.vars, function (value) {
       play.vars = value;
       touched();
-    })));
+    }), false, 'play.vars'));
 
     editor.appendChild(el('div', { class: 'grid' }, [
       labelled(t('editor.varsFiles'), listInput(play.vars_files, function (value) {
         play.vars_files = value;
         touched();
-      }, 'vars/main.yml')),
+      }, 'vars/main.yml'), null, 'play.vars_files'),
       labelled(t('editor.roles'), listInput(play.roles, function (value) {
         play.roles = value;
         touched();
-      }, 'common')),
+      }, 'common'), null, 'play.roles'),
       labelled(t('editor.tags'), listInput(play.tags, function (value) {
         play.tags = value;
         touched();
-      }, 'setup'))
+      }, 'setup'), null, 'play.tags')
     ]));
   }
 
-  function section(title, content, collapsed) {
+  function section(title, content, collapsed, why) {
     var details = el('details', { class: 'section' }, [
       el('summary', { text: title }),
+      whyBlock(why),
       content
     ]);
     if (!collapsed) details.open = true;
@@ -870,7 +892,7 @@
       }
       touched();
       refreshTreeLabels();
-    }, t(isHandler ? 'editor.namePlaceholderHandler' : 'editor.namePlaceholderTask'))));
+    }, t(isHandler ? 'editor.namePlaceholderHandler' : 'editor.namePlaceholderTask')), null, 'task.name'));
 
     var moduleSelect = el('select', { class: 'module-select' });
     window.AnsibleModules.categories().forEach(function (category) {
@@ -892,14 +914,14 @@
       touched();
       render();
     });
-    editor.appendChild(labelled(t('editor.module'), moduleSelect, mod ? pick(mod.doc) : ''));
+    editor.appendChild(labelled(t('editor.module'), moduleSelect, mod ? pick(mod.doc) : '', 'task.module'));
 
     if (mod && mod.custom) {
       editor.appendChild(labelled(t('editor.moduleName'), textInput(task.customModule, function (value) {
         task.customModule = value;
         touched();
         refreshTreeLabels();
-      }, 'community.general.timezone')));
+      }, 'community.general.timezone'), null, 'task.customModule'));
       editor.appendChild(section(t('editor.parameters'), dictInput(task.params.__custom_params, function (value) {
         task.params.__custom_params = value;
         touched();
@@ -910,7 +932,8 @@
         var control = fieldControl(field, task);
         var labelText = pick(field.label) + (field.required ? ' *' : '');
         var hint = field.key.indexOf('__') === 0 ? '' : field.key;
-        fields.appendChild(labelled(labelText, control, hint));
+        var why = field.why || window.AnsibleWhy.lookup(mod.name, field.key);
+        fields.appendChild(labelled(labelText, control, hint, why));
       });
       editor.appendChild(section(t('editor.moduleParameters'), fields));
     }
@@ -920,39 +943,39 @@
       labelled(t('editor.whenLabel'), textInput(task.when, function (value) {
         task.when = value;
         touched();
-      }, 'ansible_os_family == "Debian"')),
+      }, 'ansible_os_family == "Debian"'), null, 'task.when'),
       labelled('register', textInput(task.register, function (value) {
         task.register = value;
         touched();
-      }, 'result')),
+      }, 'result'), null, 'task.register'),
       labelled('loop', listInput(task.loop, function (value) {
         task.loop = value;
         touched();
-      }, 'nginx')),
+      }, 'nginx'), null, 'task.loop'),
       labelled('loop_var', textInput(task.loop_var, function (value) {
         task.loop_var = value;
         touched();
-      }, 'item')),
+      }, 'item'), null, 'task.loop_var'),
       labelled('changed_when', textInput(task.changed_when, function (value) {
         task.changed_when = value;
         touched();
-      }, 'false')),
+      }, 'false'), null, 'task.changed_when'),
       labelled('failed_when', textInput(task.failed_when, function (value) {
         task.failed_when = value;
         touched();
-      }, 'result.rc != 0')),
+      }, 'result.rc != 0'), null, 'task.failed_when'),
       labelled('until', textInput(task.until, function (value) {
         task.until = value;
         touched();
-      }, 'result.status == 200')),
+      }, 'result.status == 200'), null, 'task.until'),
       labelled('retries', textInput(task.retries, function (value) {
         task.retries = value;
         touched();
-      }, '5')),
+      }, '5'), null, 'task.retries'),
       labelled('delay', textInput(task.delay, function (value) {
         task.delay = value;
         touched();
-      }, '10'))
+      }, '10'), null, 'task.delay')
     ]);
     editor.appendChild(section(t('editor.flowControl'), flow, true));
 
@@ -961,41 +984,41 @@
       labelled(t('editor.become'), boolInput(task.become, function (value) {
         task.become = value;
         touched();
-      })),
+      }), null, 'task.become'),
       labelled(t('editor.becomeUser'), textInput(task.become_user, function (value) {
         task.become_user = value;
         touched();
-      }, 'root')),
+      }, 'root'), null, 'task.become_user'),
       labelled('ignore_errors', boolInput(task.ignore_errors, function (value) {
         task.ignore_errors = value;
         touched();
-      })),
+      }), null, 'task.ignore_errors'),
       labelled('run_once', boolInput(task.run_once, function (value) {
         task.run_once = value;
         touched();
-      })),
+      }), null, 'task.run_once'),
       labelled('no_log', boolInput(task.no_log, function (value) {
         task.no_log = value;
         touched();
-      }), t('editor.noLogHint')),
+      }), t('editor.noLogHint'), 'task.no_log'),
       labelled('delegate_to', textInput(task.delegate_to, function (value) {
         task.delegate_to = value;
         touched();
-      }, 'localhost')),
+      }, 'localhost'), null, 'task.delegate_to'),
       labelled(t('editor.tags'), listInput(task.tags, function (value) {
         task.tags = value;
         touched();
-      }, 'setup'))
+      }, 'setup'), null, 'task.tags')
     ]);
     editor.appendChild(section(t('editor.execution'), execution, true));
 
     editor.appendChild(section(t('editor.taskVars'), dictInput(task.vars, function (value) {
       task.vars = value;
       touched();
-    }), true));
+    }), true, 'task.vars'));
 
     if (!isHandler) {
-      editor.appendChild(section(t('editor.notify'), renderNotify(task, play), true));
+      editor.appendChild(section(t('editor.notify'), renderNotify(task, play), true, 'task.notify'));
     }
   }
 
@@ -1101,7 +1124,28 @@
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
+    updateExplainButton();
     render();
+  }
+
+  function updateExplainButton() {
+    var button = $('btn-explain');
+    if (!button) return;
+    button.textContent = t('why.explainAll');
+    button.setAttribute('title', t('why.explainTitle'));
+    button.classList.toggle('active', explainAll);
+    button.setAttribute('aria-pressed', explainAll ? 'true' : 'false');
+  }
+
+  function toggleExplain() {
+    explainAll = !explainAll;
+    try {
+      localStorage.setItem(EXPLAIN_KEY, explainAll ? 'on' : 'off');
+    } catch (err) {
+      /* Speicher kann blockiert sein. */
+    }
+    updateExplainButton();
+    renderEditor();
   }
 
   /* ------------------------------------------------------------- Aktionen */
@@ -1394,6 +1438,14 @@
       }
     });
     window.AnsibleI18n.onChange(applyLanguage);
+
+    try {
+      explainAll = localStorage.getItem(EXPLAIN_KEY) === 'on';
+    } catch (err) {
+      explainAll = false;
+    }
+    var explainButton = $('btn-explain');
+    if (explainButton) explainButton.addEventListener('click', toggleExplain);
 
     // Der Info-Bereich merkt sich, ob er zugeklappt wurde.
     var intro = $('intro');
