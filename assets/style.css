@@ -113,6 +113,65 @@ textarea { resize: vertical; min-height: 38px; }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); }
 
+.lang-switch { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+
+.lang-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.lang-btn + .lang-btn { border-left: 1px solid var(--border); }
+.lang-btn:hover { color: var(--text); }
+.lang-btn.active { background: var(--accent); color: #fff; }
+
+/* ----------------------------------------------------------- Beschreibung */
+
+.intro {
+  margin: 14px 14px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 10px 14px;
+}
+
+.intro > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--accent);
+  list-style: none;
+}
+
+.intro > summary::-webkit-details-marker { display: none; }
+.intro > summary::before { content: '▸'; margin-right: 8px; opacity: .7; }
+.intro[open] > summary::before { content: '▾'; }
+
+.intro-body {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 10px 26px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.intro-body h2 { font-size: 16px; margin-bottom: 6px; }
+.intro-body h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 6px; }
+.intro-body p { margin: 0; font-size: 14px; color: var(--text); }
+
+.intro-steps, .intro-notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.intro-steps li, .intro-notes li { margin-bottom: 4px; }
+.intro-col .link-btn { margin-top: 6px; font-size: 13px; }
+
+@media (max-width: 900px) {
+  .intro-body { grid-template-columns: 1fr; }
+}
+
 /* ---------------------------------------------------------------- Layout */
 
 .layout {
@@ -316,4 +375,14 @@ textarea { resize: vertical; min-height: 38px; }
   .layout { grid-template-columns: 1fr; }
   .panel { max-height: none; }
   .toolbar { width: 100%; }
+}
+
+.intro-steps code {
+  display: inline-block;
+  margin-top: 3px;
+  background: var(--panel-alt);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text);
 }

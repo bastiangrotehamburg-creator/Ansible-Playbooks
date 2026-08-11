@@ -1,13 +1,13 @@
 /*
- * Minimaler YAML-Serializer fuer Ansible-Playbooks.
- * Erzeugt Ausgabe im ueblichen Ansible-Stil (2 Leerzeichen Einrueckung,
- * eingerueckte Sequenzen, Block-Skalare fuer mehrzeilige Strings).
+ * Minimaler YAML-Serializer für Ansible-Playbooks.
+ * Erzeugt Ausgabe im üblichen Ansible-Stil (2 Leerzeichen Einrückung,
+ * eingerückte Sequenzen, Block-Skalare für mehrzeilige Strings).
  */
 (function (global) {
   'use strict';
 
-  // Woerter, die YAML als Boolean/Null interpretieren wuerde und die deshalb
-  // als String immer in Anfuehrungszeichen muessen.
+  // Wörter, die YAML als Boolean/Null interpretieren würde und die deshalb
+  // als String immer in Anführungszeichen müssen.
   var RESERVED = /^(y|Y|yes|Yes|YES|n|N|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF|null|Null|NULL|~)$/;
   var NUMERIC = /^[-+]?(\.\d+|\d+(\.\d*)?)([eE][-+]?\d+)?$/;
   var SEXAGESIMAL = /^[-+]?\d+(:\d\d)+(\.\d*)?$/; // 12:30 wird sonst zur Zahl
@@ -48,7 +48,7 @@
   }
 
   // Mehrzeilige Strings werden als Block-Skalar ausgegeben, solange keine
-  // Zeile fuehrende/abschliessende Leerzeichen oder Tabs enthaelt.
+  // Zeile führende/abschliessende Leerzeichen oder Tabs enthält.
   function canUseBlock(s) {
     if (s.indexOf('\n') === -1) return false;
     if (/\r|\t/.test(s)) return false;
@@ -144,7 +144,7 @@
         if (body === '') {
           out += pad + '- {}\n';
         } else {
-          // Erste Zeile bekommt statt der Einrueckung den Listenstrich.
+          // Erste Zeile bekommt statt der Einrückung den Listenstrich.
           out += pad + '- ' + body.slice(indent + 2);
         }
       }

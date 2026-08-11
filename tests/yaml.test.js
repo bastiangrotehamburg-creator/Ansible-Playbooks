@@ -1,6 +1,6 @@
 /*
- * Tests fuer den YAML-Serializer.
- * Ausfuehren mit:  node tests/yaml.test.js
+ * Tests für den YAML-Serializer.
+ * Ausführen mit:  node tests/yaml.test.js
  */
 'use strict';
 
@@ -36,11 +36,11 @@ check('Zahlen als String bleiben zitiert (z. B. Dateirechte)',
   yaml.dump({ mode: '0644' }),
   'mode: "0644"\n');
 
-check('mehrdeutige Woerter werden zitiert',
+check('mehrdeutige Wörter werden zitiert',
   yaml.dump({ a: 'yes', b: 'no', c: 'null', d: 'on' }),
   'a: "yes"\nb: "no"\nc: "null"\nd: "on"\n');
 
-check('Jinja-Ausdruecke werden zitiert',
+check('Jinja-Ausdrücke werden zitiert',
   yaml.dump({ dest: '{{ app_dir }}/config' }),
   'dest: "{{ app_dir }}/config"\n');
 
@@ -49,12 +49,12 @@ check('Doppelpunkt im Wert wird zitiert',
   'image: nginx:latest\nmsg: "Fehler: kaputt"\n');
 
 // Ein " ist in YAML nur am Wortanfang ein Sonderzeichen - innerhalb eines
-// Plain-Skalars darf es unveraendert stehen bleiben.
-check('Anfuehrungszeichen im Wert bleiben unveraendert',
+// Plain-Skalars darf es unverändert stehen bleiben.
+check('Anführungszeichen im Wert bleiben unverändert',
   yaml.dump({ when: 'ansible_os_family == "Debian"' }),
   'when: ansible_os_family == "Debian"\n');
 
-check('fuehrendes Anfuehrungszeichen erzwingt Quoting',
+check('führendes Anführungszeichen erzwingt Quoting',
   yaml.dump({ msg: '"hallo"' }),
   'msg: "\\"hallo\\""\n');
 
@@ -74,19 +74,19 @@ check('Liste von Zuordnungen',
   yaml.dump([{ name: 'Play', hosts: 'all', tasks: [{ name: 'T1', debug: { msg: 'hi' } }] }]),
   '- name: Play\n  hosts: all\n  tasks:\n    - name: T1\n      debug:\n        msg: hi\n');
 
-check('Block-Skalar fuer mehrzeilige Strings',
+check('Block-Skalar für mehrzeilige Strings',
   yaml.dump({ cmd: 'echo eins\necho zwei' }),
   'cmd: |-\n  echo eins\n  echo zwei\n');
 
-check('Block-Skalar korrekt eingerueckt in Verschachtelung',
+check('Block-Skalar korrekt eingerückt in Verschachtelung',
   yaml.dump({ task: { shell: { cmd: 'a\nb' } } }),
   'task:\n  shell:\n    cmd: |-\n      a\n      b\n');
 
-check('mehrzeilig mit Zeilenumbruch am Ende behaelt "|"',
+check('mehrzeilig mit Zeilenumbruch am Ende behält "|"',
   yaml.dump({ content: 'zeile\n' }),
   'content: |\n  zeile\n');
 
-check('mehrzeilig mit abschliessendem Leerzeichen faellt auf Quoting zurueck',
+check('mehrzeilig mit abschließendem Leerzeichen fällt auf Quoting zurück',
   yaml.dump({ content: 'a \nb' }),
   'content: "a \\nb"\n');
 
@@ -94,11 +94,11 @@ check('leere Zuordnung',
   yaml.dump({ modul: {} }),
   'modul: {}\n');
 
-check('Schluessel mit Sonderzeichen werden zitiert',
+check('Schlüssel mit Sonderzeichen werden zitiert',
   yaml.dump({ 'mit: doppelpunkt': 1 }),
   '"mit: doppelpunkt": 1\n');
 
-check('Uhrzeit-aehnliche Werte werden zitiert',
+check('Uhrzeit-ähnliche Werte werden zitiert',
   yaml.dump({ zeit: '12:30' }),
   'zeit: "12:30"\n');
 
@@ -107,8 +107,8 @@ check('Bindestrich am Anfang wird zitiert',
   'arg: "-v"\n');
 
 if (failures === 0) {
-  console.log('OK - ' + checks + ' Pruefungen bestanden.');
+  console.log('OK - ' + checks + ' Prüfungen bestanden.');
 } else {
-  console.error(failures + ' von ' + checks + ' Pruefungen fehlgeschlagen.');
+  console.error(failures + ' von ' + checks + ' Prüfungen fehlgeschlagen.');
   process.exit(1);
 }

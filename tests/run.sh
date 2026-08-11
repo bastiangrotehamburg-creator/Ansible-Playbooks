@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fuehrt alle Tests aus:
+# Führt alle Tests aus:
 #   1. Unit-Tests des YAML-Serializers (nur node noetig)
-#   2. End-to-End-Test der Web-UI (benoetigt Playwright/Chromium)
+#   2. End-to-End-Test der Web-UI (benötigt Playwright/Chromium)
 #   3. optional: ansible-playbook --syntax-check der erzeugten Playbooks
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -16,7 +16,7 @@ echo "== Web-UI (Playwright) =="
 if node -e "require(process.env.PW_MODULE || 'playwright')" >/dev/null 2>&1; then
   node tests/e2e.test.js || status=1
 else
-  echo "uebersprungen: playwright nicht gefunden (npm i -D playwright && npx playwright install chromium)"
+  echo "übersprungen: playwright nicht gefunden (npm i -D playwright && npx playwright install chromium)"
 fi
 
 echo
@@ -38,7 +38,7 @@ if command -v ansible-playbook >/dev/null 2>&1 && compgen -G "tests/output/*.yml
     fi
   done
 else
-  echo "uebersprungen: ansible-playbook nicht installiert oder keine Ausgaben vorhanden"
+  echo "übersprungen: ansible-playbook nicht installiert oder keine Ausgaben vorhanden"
 fi
 
 echo

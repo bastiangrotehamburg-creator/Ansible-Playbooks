@@ -1,12 +1,12 @@
 /*
  * End-to-End-Test der Web-UI mit Playwright/Chromium.
- * Ausfuehren mit:  node tests/e2e.test.js
+ * Ausführen mit:  node tests/e2e.test.js
  *
- * Prueft, dass die Seite fehlerfrei laedt, alle Vorlagen gueltiges YAML
+ * Prüft, dass die Seite fehlerfrei lädt, alle Vorlagen gültiges YAML
  * erzeugen und Bedienschritte (Play/Task anlegen, Modul wechseln,
- * Handler benachrichtigen) die Ausgabe korrekt veraendern.
+ * Handler benachrichtigen) die Ausgabe korrekt verändern.
  * Die erzeugten Playbooks werden nach tests/output/ geschrieben, damit sie
- * mit ansible-playbook --syntax-check geprueft werden koennen.
+ * mit ansible-playbook --syntax-check geprüft werden können.
  */
 'use strict';
 
@@ -25,8 +25,8 @@ var MIME = {
   '.js': 'text/javascript; charset=utf-8'
 };
 
-// Chromium erlaubt localStorage nicht auf file://, deshalb wird die Seite fuer
-// den Test ueber einen kleinen statischen Server ausgeliefert.
+// Chromium erlaubt localStorage nicht auf file://, deshalb wird die Seite für
+// den Test über einen kleinen statischen Server ausgeliefert.
 function startServer() {
   return new Promise(function (resolve) {
     var server = http.createServer(function (req, res) {
@@ -66,7 +66,9 @@ async function run() {
   var hosted = await startServer();
   var PAGE_URL = hosted.url;
   var browser = await playwright.chromium.launch();
-  var page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+  // Deutscher Browser: die Oberfläche soll ohne Zutun auf Deutsch starten.
+  var context = await browser.newContext({ viewport: { width: 1500, height: 1050 }, locale: 'de-DE' });
+  var page = await context.newPage();
 
   var consoleErrors = [];
   page.on('console', function (msg) {
@@ -79,8 +81,8 @@ async function run() {
     dialog.accept();
   });
 
-  // Mit leerem Speicher starten (kein addInitScript - das wuerde auch beim
-  // spaeteren Reload-Test wieder zuschlagen).
+  // Mit leerem Speicher starten (kein addInitScript - das würde auch beim
+  // späteren Reload-Test wieder zuschlagen).
   await page.goto(PAGE_URL);
   await page.evaluate(function () {
     localStorage.clear();
@@ -91,13 +93,13 @@ async function run() {
     return page.textContent('#yaml-output');
   };
 
-  console.log('Start: Seite laedt');
+  console.log('Start: Seite lädt');
   check('Titel gesetzt', (await page.title()) === 'Ansible Playbook Builder');
-  check('Baum enthaelt Eintraege', (await page.locator('.tree-item').count()) > 0);
+  check('Baum enthält Einträge', (await page.locator('.tree-item').count()) > 0);
 
   var initial = await yamlOf();
   check('Startausgabe beginnt mit ---', initial.indexOf('---\n') === 0);
-  check('Startausgabe enthaelt Handler-Verweis', initial.indexOf('notify: nginx neu laden') !== -1, initial);
+  check('Startausgabe enthält Handler-Verweis', initial.indexOf('notify: nginx neu laden') !== -1, initial);
 
   console.log('Vorlagen');
   var templates = ['leer', 'webserver', 'docker', 'basis'];
@@ -188,9 +190,59 @@ async function run() {
   await page.reload();
   await page.waitForTimeout(150);
   var restored = await yamlOf();
-  check('Stand ueberlebt einen Reload', restored.indexOf('name: Paket installieren') !== -1, restored);
+  check('Stand überlebt einen Reload', restored.indexOf('name: Paket installieren') !== -1, restored);
 
   await page.screenshot({ path: path.join(OUT_DIR, 'screenshot.png'), fullPage: false });
+
+  console.log('Sprache');
+  check('Beschreibung ist sichtbar', await page.isVisible('#intro .intro-body'));
+  check('Beschreibung erklärt den Zweck',
+    (await page.textContent('#intro .intro-body')).indexOf('Ansible-Playbook beschreibt') !== -1);
+  check('Oberfläche startet auf Deutsch',
+    (await page.textContent('.panel-tree .panel-title')) === 'Struktur');
+  check('Dokumentsprache ist de', (await page.getAttribute('html', 'lang')) === 'de');
+
+  await page.click('#lang-en');
+  await page.waitForTimeout(120);
+  check('Umschalten auf Englisch', (await page.textContent('.panel-tree .panel-title')) === 'Structure');
+  check('Dokumentsprache wechselt mit', (await page.getAttribute('html', 'lang')) === 'en');
+  check('Beschreibung wechselt mit',
+    (await page.textContent('#intro .intro-body')).indexOf('An Ansible playbook describes') !== -1);
+  check('Toolbar wechselt mit', (await page.textContent('#btn-download')) === 'Download YAML');
+  check('Formular wechselt mit', (await page.textContent('#editor h2')).indexOf('Play settings') !== -1);
+
+  var enTree = await page.textContent('#tree');
+  check('Baum wechselt mit', enTree.indexOf('Handlers (') !== -1, enTree);
+
+  // Bereits eingegebene Namen sind Nutzerdaten und bleiben unverändert.
+  check('Eingegebene Namen bleiben erhalten', (await yamlOf()).indexOf('name: Paket installieren') !== -1);
+
+  await page.selectOption('#template-select', 'webserver');
+  await page.waitForTimeout(120);
+  var enTemplate = await yamlOf();
+  check('Vorlage erscheint in der aktiven Sprache',
+    enTemplate.indexOf('Provision nginx web server') !== -1 &&
+    enTemplate.indexOf('notify: Reload nginx') !== -1, enTemplate);
+  fs.writeFileSync(path.join(OUT_DIR, 'webserver-en.yml'), enTemplate);
+
+  await page.reload();
+  await page.waitForTimeout(150);
+  check('Sprachwahl überlebt einen Reload',
+    (await page.textContent('.panel-tree .panel-title')) === 'Structure');
+
+  await page.click('#lang-de');
+  await page.waitForTimeout(120);
+  check('Zurück auf Deutsch', (await page.textContent('.panel-tree .panel-title')) === 'Struktur');
+
+  // Frischer Kontext mit englischem Browser: dort greift die Spracherkennung.
+  var enContext = await browser.newContext({ locale: 'en-US' });
+  var enPage = await enContext.newPage();
+  await enPage.goto(PAGE_URL);
+  check('Englischer Browser startet auf Englisch',
+    (await enPage.textContent('.panel-tree .panel-title')) === 'Structure');
+  check('Beschreibung dort ebenfalls englisch',
+    (await enPage.textContent('#intro .intro-body')).indexOf('An Ansible playbook describes') !== -1);
+  await enContext.close();
 
   // Die Seite muss auch direkt aus dem Dateisystem funktionieren.
   var filePage = await browser.newPage();
@@ -210,10 +262,10 @@ async function run() {
   hosted.server.close();
 
   if (failures > 0) {
-    console.error('\n' + failures + ' Pruefung(en) fehlgeschlagen.');
+    console.error('\n' + failures + ' Prüfung(en) fehlgeschlagen.');
     process.exit(1);
   }
-  console.log('\nOK - alle Pruefungen bestanden. Ausgaben in tests/output/');
+  console.log('\nOK - alle Prüfungen bestanden. Ausgaben in tests/output/');
 }
 
 run().catch(function (err) {

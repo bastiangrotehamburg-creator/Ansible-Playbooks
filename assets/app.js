@@ -1,14 +1,20 @@
 /*
  * Ansible Playbook Builder - UI-Logik.
  *
- * Alles laeuft rein im Browser: kein Server, kein Build-Schritt, keine
- * externen Abhaengigkeiten. Der Projektstand wird im localStorage gehalten.
+ * Alles läuft rein im Browser: kein Server, kein Build-Schritt, keine
+ * externen Abhängigkeiten. Der Projektstand wird im localStorage gehalten.
  */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'ansible-playbook-builder:v1';
+  var INTRO_KEY = 'ansible-playbook-builder:intro';
   var uidCounter = 0;
+
+  // Kurzformen: t() liefert einen Text in der aktiven Sprache,
+  // pick() wählt aus einem [de, en]-Paar des Modulkatalogs.
+  var t = window.AnsibleI18n.t;
+  var pick = window.AnsibleI18n.pick;
 
   function uid(prefix) {
     uidCounter += 1;
@@ -83,7 +89,7 @@
   function newPlay() {
     return {
       id: uid('play'),
-      name: 'Neues Play',
+      name: t('default.newPlay'),
       hosts: 'all',
       remote_user: '',
       become: '',
@@ -102,7 +108,7 @@
 
   function newProject() {
     var play = newPlay();
-    play.name = 'Server einrichten';
+    play.name = t('default.firstPlay');
     return {
       filename: 'playbook.yml',
       plays: [play],
@@ -138,7 +144,7 @@
     }
   }
 
-  // Fremde bzw. aeltere Projektdaten auf das aktuelle Modell normalisieren,
+  // Fremde bzw. ältere Projektdaten auf das aktuelle Modell normalisieren,
   // damit fehlende Felder nicht als undefined durch die UI wandern.
   function adoptProject(data) {
     var defaultsPlay = newPlay();
@@ -235,9 +241,9 @@
     });
   }
 
-  // Fuer Variablen wird der Typ erkannt: "false" muss als Boolean landen,
-  // sonst waere die Bedingung "when: meine_var" immer wahr. Werte mit
-  // fuehrender Null (z. B. 0644) bleiben absichtlich Strings.
+  // Für Variablen wird der Typ erkannt: "false" muss als Boolean landen,
+  // sonst wäre die Bedingung "when: meine_var" immer wahr. Werte mit
+  // führender Null (z. B. 0644) bleiben absichtlich Strings.
   function inferScalar(raw) {
     var text = trimmed(raw);
     if (typeof text !== 'string') return text;
@@ -259,7 +265,7 @@
   }
 
   // Listenfelder mit genau einem Eintrag werden als Skalar ausgegeben - das
-  // entspricht der ueblichen Schreibweise in Playbooks.
+  // entspricht der üblichen Schreibweise in Playbooks.
   function listOrScalar(list) {
     var items = cleanList(list);
     if (items.length === 0) return undefined;
@@ -314,7 +320,7 @@
 
   function buildTask(task) {
     var out = {};
-    out.name = trimmed(task.name) || 'Unbenannter Task';
+    out.name = trimmed(task.name) || t('default.unnamedTask');
     out[moduleName(task)] = buildModuleArgs(task);
 
     var loop = cleanList(task.loop);
@@ -358,7 +364,7 @@
 
   function buildPlay(play) {
     var out = {};
-    out.name = trimmed(play.name) || 'Unbenanntes Play';
+    out.name = trimmed(play.name) || t('default.unnamedPlay');
     out.hosts = trimmed(play.hosts) || 'all';
     if (!isBlank(play.remote_user)) out.remote_user = trimmed(play.remote_user);
 
@@ -400,46 +406,49 @@
     return '---\n' + window.AnsibleYaml.dump(doc);
   }
 
-  /* ------------------------------------------------------------ Pruefungen */
+  /* ------------------------------------------------------------ Prüfungen */
 
   function validate() {
     var issues = [];
     state.plays.forEach(function (play, playIndex) {
-      var label = 'Play ' + (playIndex + 1) + ' (' + (trimmed(play.name) || 'ohne Namen') + ')';
-      if (isBlank(play.hosts)) issues.push(label + ': "hosts" ist leer.');
-      if (isBlank(play.name)) issues.push(label + ': Das Play hat keinen Namen.');
+      var label = t('issue.playLabel', {
+        n: playIndex + 1,
+        name: trimmed(play.name) || t('issue.noName')
+      });
+      if (isBlank(play.hosts)) issues.push(t('issue.emptyHosts', { play: label }));
+      if (isBlank(play.name)) issues.push(t('issue.playNoName', { play: label }));
 
       var handlerNames = play.handlers.map(function (handler) {
         return trimmed(handler.name);
       });
       handlerNames.forEach(function (name, index) {
-        if (isBlank(name)) issues.push(label + ': Handler ' + (index + 1) + ' hat keinen Namen.');
+        if (isBlank(name)) issues.push(t('issue.handlerNoName', { play: label, n: index + 1 }));
         else if (handlerNames.indexOf(name) !== index) {
-          issues.push(label + ': Handler-Name "' + name + '" kommt mehrfach vor.');
+          issues.push(t('issue.handlerDuplicate', { play: label, name: name }));
         }
       });
 
       play.tasks.concat(play.handlers).forEach(function (task) {
         if (task.enabled === false) return;
-        var kind = task.kind === 'handler' ? 'Handler' : 'Task';
-        var taskLabel = label + ' / ' + kind + ' "' + (trimmed(task.name) || 'ohne Namen') + '"';
-        if (isBlank(task.name)) issues.push(taskLabel + ': Name fehlt (ansible-lint verlangt einen Namen).');
+        var kind = t(task.kind === 'handler' ? 'issue.handlerWord' : 'issue.taskWord');
+        var taskLabel = label + ' / ' + kind + ' "' + (trimmed(task.name) || t('issue.noName')) + '"';
+        if (isBlank(task.name)) issues.push(t('issue.taskNoName', { task: taskLabel }));
 
         var mod = moduleOf(task);
         if (mod && mod.custom) {
-          if (isBlank(task.customModule)) issues.push(taskLabel + ': Kein Modulname angegeben.');
+          if (isBlank(task.customModule)) issues.push(t('issue.noModuleName', { task: taskLabel }));
         } else if (mod) {
           mod.fields.forEach(function (field) {
             if (!field.required) return;
             if (paramValue(field, task.params[field.key]) === undefined) {
-              issues.push(taskLabel + ': Pflichtfeld "' + field.label + '" ist leer.');
+              issues.push(t('issue.requiredEmpty', { task: taskLabel, field: pick(field.label) }));
             }
           });
         }
 
         cleanList(task.notify).forEach(function (name) {
           if (handlerNames.indexOf(name) === -1) {
-            issues.push(taskLabel + ': notify verweist auf unbekannten Handler "' + name + '".');
+            issues.push(t('issue.unknownHandler', { task: taskLabel, name: name }));
           }
         });
       });
@@ -491,7 +500,7 @@
 
   function boolInput(value, onChange) {
     return selectInput(value === undefined ? '' : value, [
-      { value: '', label: '(nicht gesetzt)' },
+      { value: '', label: t('input.unset') },
       { value: 'true', label: 'true' },
       { value: 'false', label: 'false' }
     ], onChange);
@@ -500,7 +509,9 @@
   function listInput(values, onChange, placeholder) {
     var area = el('textarea', { rows: 3, class: 'list-input' });
     area.value = (Array.isArray(values) ? values : []).join('\n');
-    area.placeholder = placeholder ? placeholder + '\n(ein Eintrag pro Zeile)' : 'ein Eintrag pro Zeile';
+    area.placeholder = placeholder
+      ? placeholder + '\n' + t('input.onePerLine')
+      : t('input.onePerLine');
     area.addEventListener('input', function () {
       onChange(area.value.split('\n'));
     });
@@ -518,8 +529,8 @@
     function renderRows() {
       clear(wrap);
       rows.forEach(function (pair, index) {
-        var keyInput = el('input', { type: 'text', value: pair[0] || '', placeholder: 'Schluessel' });
-        var valInput = el('input', { type: 'text', value: pair[1] || '', placeholder: 'Wert' });
+        var keyInput = el('input', { type: 'text', value: pair[0] || '', placeholder: t('input.key') });
+        var valInput = el('input', { type: 'text', value: pair[1] || '', placeholder: t('input.value') });
         keyInput.addEventListener('input', function () {
           rows[index][0] = keyInput.value;
           commit();
@@ -534,7 +545,7 @@
           el('button', {
             type: 'button',
             class: 'icon-btn',
-            title: 'Zeile entfernen',
+            title: t('input.removeRow'),
             onclick: function () {
               rows.splice(index, 1);
               commit();
@@ -552,7 +563,7 @@
           commit();
           renderRows();
         }
-      }, ['+ Eintrag']));
+      }, [t('input.addEntry')]));
     }
 
     renderRows();
@@ -573,7 +584,7 @@
       case 'bool':
         return boolInput(current, set);
       case 'choice':
-        var options = [{ value: '', label: '(Standard)' }].concat(field.options.map(function (option) {
+        var options = [{ value: '', label: t('input.default') }].concat(field.options.map(function (option) {
           return { value: option, label: option };
         }));
         return selectInput(current, options, set);
@@ -614,18 +625,18 @@
           el('span', { class: 'tree-play-hosts', text: 'hosts: ' + (trimmed(play.hosts) || 'all') })
         ]),
         el('div', { class: 'tree-play-actions' }, [
-          moveButton(state.plays, playIndex, -1, 'Play nach oben'),
-          moveButton(state.plays, playIndex, 1, 'Play nach unten'),
+          moveButton(state.plays, playIndex, -1, t('tree.playUp')),
+          moveButton(state.plays, playIndex, 1, t('tree.playDown')),
           el('button', {
             type: 'button',
             class: 'icon-btn danger',
-            title: 'Play loeschen',
+            title: t('tree.playDelete'),
             onclick: function () {
               if (state.plays.length === 1) {
-                alert('Das letzte Play kann nicht geloescht werden.');
+                alert(t('dialog.lastPlay'));
                 return;
               }
-              if (!confirm('Play "' + (play.name || '') + '" wirklich loeschen?')) return;
+              if (!confirm(t('dialog.deletePlay', { name: play.name || '' }))) return;
               state.plays.splice(playIndex, 1);
               state.selection = { playId: state.plays[0].id, itemId: null };
               render();
@@ -636,8 +647,8 @@
       tree.appendChild(header);
 
       if (isActive) {
-        tree.appendChild(renderBucket(play, 'tasks', 'Tasks'));
-        tree.appendChild(renderBucket(play, 'handlers', 'Handler'));
+        tree.appendChild(renderBucket(play, 'tasks'));
+        tree.appendChild(renderBucket(play, 'handlers'));
       }
     });
 
@@ -650,7 +661,7 @@
         state.selection = { playId: play.id, itemId: null };
         render();
       }
-    }, ['+ Play hinzufuegen']));
+    }, [t('tree.addPlay')]));
   }
 
   function moveButton(list, index, delta, title) {
@@ -668,11 +679,14 @@
     }, [delta < 0 ? '↑' : '↓']);
   }
 
-  function renderBucket(play, bucket, title) {
+  function renderBucket(play, bucket) {
     var items = play[bucket];
     var kind = bucket === 'handlers' ? 'handler' : 'task';
     var wrap = el('div', { class: 'tree-bucket' }, [
-      el('div', { class: 'tree-bucket-title', text: title + ' (' + items.length + ')' })
+      el('div', {
+        class: 'tree-bucket-title',
+        text: t(kind === 'handler' ? 'tree.handlers' : 'tree.tasks', { n: items.length })
+      })
     ]);
 
     items.forEach(function (item, index) {
@@ -689,29 +703,32 @@
             render();
           }
         }, [
-          el('span', { class: 'tree-item-name', text: trimmed(item.name) || '(ohne Namen)' }),
-          el('span', { class: 'tree-item-module', text: mod && mod.custom ? (item.customModule || 'eigenes Modul') : item.module })
+          el('span', { class: 'tree-item-name', text: trimmed(item.name) || t('tree.unnamed') }),
+          el('span', {
+            class: 'tree-item-module',
+            text: mod && mod.custom ? (item.customModule || t('tree.customModule')) : item.module
+          })
         ]),
         el('div', { class: 'tree-item-actions' }, [
           el('button', {
             type: 'button',
             class: 'icon-btn',
-            title: item.enabled === false ? 'Wieder aktivieren' : 'Aus der Ausgabe ausblenden',
+            title: t(item.enabled === false ? 'tree.enable' : 'tree.disable'),
             onclick: function () {
               item.enabled = item.enabled === false;
               render();
             }
           }, [item.enabled === false ? '○' : '●']),
-          moveButton(items, index, -1, 'Nach oben'),
-          moveButton(items, index, 1, 'Nach unten'),
+          moveButton(items, index, -1, t('tree.up')),
+          moveButton(items, index, 1, t('tree.down')),
           el('button', {
             type: 'button',
             class: 'icon-btn',
-            title: 'Duplizieren',
+            title: t('tree.duplicate'),
             onclick: function () {
               var copy = JSON.parse(JSON.stringify(item));
               copy.id = uid(kind);
-              copy.name = item.name ? item.name + ' (Kopie)' : '';
+              copy.name = item.name ? t('tree.copySuffix', { name: item.name }) : '';
               items.splice(index + 1, 0, copy);
               state.selection = { playId: play.id, itemId: copy.id };
               render();
@@ -720,7 +737,7 @@
           el('button', {
             type: 'button',
             class: 'icon-btn danger',
-            title: 'Loeschen',
+            title: t('tree.delete'),
             onclick: function () {
               items.splice(index, 1);
               if (state.selection.itemId === item.id) state.selection.itemId = null;
@@ -742,7 +759,7 @@
         state.selection = { playId: play.id, itemId: item.id };
         render();
       }
-    }, ['+ ' + (kind === 'handler' ? 'Handler' : 'Task')]));
+    }, [t(kind === 'handler' ? 'tree.addHandler' : 'tree.addTask')]));
 
     return wrap;
   }
@@ -760,60 +777,60 @@
 
   function renderPlayEditor(editor, play) {
     if (!play) return;
-    editor.appendChild(el('h2', { text: 'Play-Einstellungen' }));
+    editor.appendChild(el('h2', { text: t('editor.playSettings') }));
 
     editor.appendChild(el('div', { class: 'grid' }, [
-      labelled('Name', textInput(play.name, function (value) {
+      labelled(t('editor.name'), textInput(play.name, function (value) {
         play.name = value;
         touched();
         refreshTreeLabels();
-      }, 'Webserver aufsetzen')),
-      labelled('Hosts', textInput(play.hosts, function (value) {
+      }, t('editor.namePlaceholderPlay'))),
+      labelled(t('editor.hosts'), textInput(play.hosts, function (value) {
         play.hosts = value;
         touched();
         refreshTreeLabels();
-      }, 'all oder webservers'), 'Gruppe oder Muster aus dem Inventory'),
-      labelled('Remote-Benutzer', textInput(play.remote_user, function (value) {
+      }, 'all, webservers'), t('editor.hostsHint')),
+      labelled(t('editor.remoteUser'), textInput(play.remote_user, function (value) {
         play.remote_user = value;
         touched();
       }, 'ansible')),
-      labelled('become (sudo)', boolInput(play.become, function (value) {
+      labelled(t('editor.become'), boolInput(play.become, function (value) {
         play.become = value;
         touched();
       })),
-      labelled('become_user', textInput(play.become_user, function (value) {
+      labelled(t('editor.becomeUser'), textInput(play.become_user, function (value) {
         play.become_user = value;
         touched();
       }, 'root')),
-      labelled('gather_facts', boolInput(play.gather_facts, function (value) {
+      labelled(t('editor.gatherFacts'), boolInput(play.gather_facts, function (value) {
         play.gather_facts = value;
         touched();
-      }), 'false spart Zeit, wenn keine Facts gebraucht werden'),
-      labelled('serial', textInput(play.serial, function (value) {
+      }), t('editor.gatherFactsHint')),
+      labelled(t('editor.serial'), textInput(play.serial, function (value) {
         play.serial = value;
         touched();
-      }, '1 oder 25%'), 'Rollierendes Deployment in Batches'),
-      labelled('strategy', textInput(play.strategy, function (value) {
+      }, '1 / 25%'), t('editor.serialHint')),
+      labelled(t('editor.strategy'), textInput(play.strategy, function (value) {
         play.strategy = value;
         touched();
       }, 'linear / free'))
     ]));
 
-    editor.appendChild(section('Variablen (vars)', dictInput(play.vars, function (value) {
+    editor.appendChild(section(t('editor.vars'), dictInput(play.vars, function (value) {
       play.vars = value;
       touched();
     })));
 
     editor.appendChild(el('div', { class: 'grid' }, [
-      labelled('vars_files', listInput(play.vars_files, function (value) {
+      labelled(t('editor.varsFiles'), listInput(play.vars_files, function (value) {
         play.vars_files = value;
         touched();
       }, 'vars/main.yml')),
-      labelled('Rollen (roles)', listInput(play.roles, function (value) {
+      labelled(t('editor.roles'), listInput(play.roles, function (value) {
         play.roles = value;
         touched();
       }, 'common')),
-      labelled('Tags', listInput(play.tags, function (value) {
+      labelled(t('editor.tags'), listInput(play.tags, function (value) {
         play.tags = value;
         touched();
       }, 'setup'))
@@ -834,11 +851,11 @@
     var isHandler = task.kind === 'handler';
     var mod = moduleOf(task);
 
-    editor.appendChild(el('h2', { text: isHandler ? 'Handler bearbeiten' : 'Task bearbeiten' }));
+    editor.appendChild(el('h2', { text: t(isHandler ? 'editor.editHandler' : 'editor.editTask') }));
 
     // Wird ein Handler umbenannt, ziehen die notify-Verweise im selben Play mit.
     var previousName = trimmed(task.name);
-    editor.appendChild(labelled('Name', textInput(task.name, function (value) {
+    editor.appendChild(labelled(t('editor.name'), textInput(task.name, function (value) {
       task.name = value;
       if (isHandler) {
         var nextName = trimmed(value);
@@ -853,16 +870,16 @@
       }
       touched();
       refreshTreeLabels();
-    }, isHandler ? 'Restart nginx' : 'nginx installieren')));
+    }, t(isHandler ? 'editor.namePlaceholderHandler' : 'editor.namePlaceholderTask'))));
 
     var moduleSelect = el('select', { class: 'module-select' });
     window.AnsibleModules.categories().forEach(function (category) {
-      var group = el('optgroup', { label: category });
+      var group = el('optgroup', { label: t('category.' + category) });
       window.AnsibleModules.all.forEach(function (candidate) {
         if (candidate.category !== category) return;
         var opt = el('option', {
           value: candidate.name,
-          text: candidate.label + (candidate.custom ? '' : '  -  ' + candidate.name)
+          text: pick(candidate.label) + (candidate.custom ? '' : '  -  ' + candidate.name)
         });
         if (candidate.name === task.module) opt.selected = true;
         group.appendChild(opt);
@@ -875,15 +892,15 @@
       touched();
       render();
     });
-    editor.appendChild(labelled('Modul', moduleSelect, mod ? mod.doc : ''));
+    editor.appendChild(labelled(t('editor.module'), moduleSelect, mod ? pick(mod.doc) : ''));
 
     if (mod && mod.custom) {
-      editor.appendChild(labelled('Modulname', textInput(task.customModule, function (value) {
+      editor.appendChild(labelled(t('editor.moduleName'), textInput(task.customModule, function (value) {
         task.customModule = value;
         touched();
         refreshTreeLabels();
       }, 'community.general.timezone')));
-      editor.appendChild(section('Parameter', dictInput(task.params.__custom_params, function (value) {
+      editor.appendChild(section(t('editor.parameters'), dictInput(task.params.__custom_params, function (value) {
         task.params.__custom_params = value;
         touched();
       })));
@@ -891,16 +908,16 @@
       var fields = el('div', { class: 'grid' });
       mod.fields.forEach(function (field) {
         var control = fieldControl(field, task);
-        var labelText = field.label + (field.required ? ' *' : '');
+        var labelText = pick(field.label) + (field.required ? ' *' : '');
         var hint = field.key.indexOf('__') === 0 ? '' : field.key;
         fields.appendChild(labelled(labelText, control, hint));
       });
-      editor.appendChild(section('Modul-Parameter', fields));
+      editor.appendChild(section(t('editor.moduleParameters'), fields));
     }
 
     /* --- Ablaufsteuerung --- */
     var flow = el('div', { class: 'grid' }, [
-      labelled('when (Bedingung)', textInput(task.when, function (value) {
+      labelled(t('editor.whenLabel'), textInput(task.when, function (value) {
         task.when = value;
         touched();
       }, 'ansible_os_family == "Debian"')),
@@ -937,15 +954,15 @@
         touched();
       }, '10'))
     ]);
-    editor.appendChild(section('Ablaufsteuerung', flow, true));
+    editor.appendChild(section(t('editor.flowControl'), flow, true));
 
-    /* --- Ausfuehrung --- */
+    /* --- Ausführung --- */
     var execution = el('div', { class: 'grid' }, [
-      labelled('become', boolInput(task.become, function (value) {
+      labelled(t('editor.become'), boolInput(task.become, function (value) {
         task.become = value;
         touched();
       })),
-      labelled('become_user', textInput(task.become_user, function (value) {
+      labelled(t('editor.becomeUser'), textInput(task.become_user, function (value) {
         task.become_user = value;
         touched();
       }, 'root')),
@@ -960,25 +977,25 @@
       labelled('no_log', boolInput(task.no_log, function (value) {
         task.no_log = value;
         touched();
-      }), 'Ausgabe unterdruecken, z. B. bei Passwoertern'),
+      }), t('editor.noLogHint')),
       labelled('delegate_to', textInput(task.delegate_to, function (value) {
         task.delegate_to = value;
         touched();
       }, 'localhost')),
-      labelled('Tags', listInput(task.tags, function (value) {
+      labelled(t('editor.tags'), listInput(task.tags, function (value) {
         task.tags = value;
         touched();
       }, 'setup'))
     ]);
-    editor.appendChild(section('Ausfuehrung', execution, true));
+    editor.appendChild(section(t('editor.execution'), execution, true));
 
-    editor.appendChild(section('Task-Variablen (vars)', dictInput(task.vars, function (value) {
+    editor.appendChild(section(t('editor.taskVars'), dictInput(task.vars, function (value) {
       task.vars = value;
       touched();
     }), true));
 
     if (!isHandler) {
-      editor.appendChild(section('notify (Handler ausloesen)', renderNotify(task, play), true));
+      editor.appendChild(section(t('editor.notify'), renderNotify(task, play), true));
     }
   }
 
@@ -987,7 +1004,7 @@
     if (!play.handlers.length) {
       wrap.appendChild(el('p', {
         class: 'muted',
-        text: 'Dieses Play hat noch keine Handler. Lege links einen Handler an, um ihn hier auswaehlen zu koennen.'
+        text: t('editor.noHandlers')
       }));
       return wrap;
     }
@@ -1020,10 +1037,10 @@
     clear(box);
     if (!issues.length) {
       box.className = 'issues ok';
-      box.appendChild(el('span', { text: 'Keine Probleme gefunden.' }));
+      box.appendChild(el('span', { text: t('output.noIssues') }));
     } else {
       box.className = 'issues warn';
-      box.appendChild(el('strong', { text: issues.length + ' Hinweis(e):' }));
+      box.appendChild(el('strong', { text: t('output.issueCount', { n: issues.length }) }));
       var list = el('ul');
       issues.forEach(function (issue) {
         list.appendChild(el('li', { text: issue }));
@@ -1036,8 +1053,12 @@
       counts.tasks += play.tasks.length;
       counts.handlers += play.handlers.length;
     });
-    $('stats').textContent = counts.plays + ' Play(s) - ' + counts.tasks + ' Task(s) - ' +
-      counts.handlers + ' Handler - ' + yaml.split('\n').length + ' Zeilen';
+    $('stats').textContent = t('output.stats', {
+      plays: counts.plays,
+      tasks: counts.tasks,
+      handlers: counts.handlers,
+      lines: yaml.split('\n').length
+    });
   }
 
   // Nur die Beschriftungen im Baum aktualisieren, damit beim Tippen der Fokus
@@ -1056,6 +1077,31 @@
     renderEditor();
     renderOutput();
     save();
+  }
+
+  /* ------------------------------------------------------------- Sprache */
+
+  // Setzt statische Texte, Dokumentsprache und Titel neu und zeichnet die
+  // dynamischen Bereiche noch einmal - alles in der aktiven Sprache.
+  function applyLanguage() {
+    var lang = window.AnsibleI18n.lang;
+    document.documentElement.setAttribute('lang', lang);
+    document.title = t('app.title');
+
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', t('app.metaDescription'));
+
+    window.AnsibleI18n.applyStatic(document);
+
+    window.AnsibleI18n.languages.forEach(function (code) {
+      var button = $('lang-' + code);
+      if (!button) return;
+      var active = code === lang;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    render();
   }
 
   /* ------------------------------------------------------------- Aktionen */
@@ -1079,7 +1125,7 @@
     var original = button.textContent;
 
     function done(ok) {
-      button.textContent = ok ? 'Kopiert' : 'Fehlgeschlagen';
+      button.textContent = t(ok ? 'toolbar.copied' : 'toolbar.copyFailed');
       setTimeout(function () {
         button.textContent = original;
       }, 1500);
@@ -1136,7 +1182,7 @@
         $('filename').value = state.filename;
         render();
       } catch (err) {
-        alert('Projektdatei konnte nicht gelesen werden: ' + err.message);
+        alert(t('dialog.importFailed', { error: err.message }));
       }
     };
     reader.readAsText(file);
@@ -1159,29 +1205,29 @@
     },
     webserver: function () {
       var play = newPlay();
-      play.name = 'Nginx-Webserver bereitstellen';
+      play.name = t('tpl.web.play');
       play.hosts = 'webservers';
       play.become = 'true';
       play.vars = [['nginx_port', '80'], ['site_name', 'example.com']];
       play.tasks = [
         taskFrom({
-          name: 'Paketindex aktualisieren und nginx installieren',
+          name: t('tpl.web.install'),
           module: 'ansible.builtin.apt',
           params: { name: ['nginx'], state: 'present', update_cache: 'true', cache_valid_time: '3600' }
         }),
         taskFrom({
-          name: 'Vhost-Konfiguration ausrollen',
+          name: t('tpl.web.vhost'),
           module: 'ansible.builtin.template',
           params: { src: 'templates/site.conf.j2', dest: '/etc/nginx/conf.d/{{ site_name }}.conf', mode: '0644' },
-          notify: ['nginx neu laden']
+          notify: [t('tpl.web.handler')]
         }),
         taskFrom({
-          name: 'nginx starten und aktivieren',
+          name: t('tpl.web.service'),
           module: 'ansible.builtin.service',
           params: { name: 'nginx', state: 'started', enabled: 'true' }
         }),
         taskFrom({
-          name: 'HTTP-Port in der Firewall freigeben',
+          name: t('tpl.web.firewall'),
           module: 'community.general.ufw',
           params: { rule: 'allow', port: '{{ nginx_port }}', proto: 'tcp' }
         })
@@ -1189,7 +1235,7 @@
       play.handlers = [
         taskFrom({
           kind: 'handler',
-          name: 'nginx neu laden',
+          name: t('tpl.web.handler'),
           module: 'ansible.builtin.service',
           params: { name: 'nginx', state: 'reloaded' }
         })
@@ -1198,27 +1244,27 @@
     },
     docker: function () {
       var play = newPlay();
-      play.name = 'Docker-Host einrichten';
+      play.name = t('tpl.docker.play');
       play.hosts = 'docker';
       play.become = 'true';
       play.tasks = [
         taskFrom({
-          name: 'Docker-Abhaengigkeiten installieren',
+          name: t('tpl.docker.deps'),
           module: 'ansible.builtin.package',
           params: { name: ['docker.io', 'python3-docker'], state: 'present' }
         }),
         taskFrom({
-          name: 'Docker-Dienst aktivieren',
+          name: t('tpl.docker.service'),
           module: 'ansible.builtin.systemd_service',
           params: { name: 'docker', state: 'started', enabled: 'true' }
         }),
         taskFrom({
-          name: 'Anwendungsverzeichnis anlegen',
+          name: t('tpl.docker.dir'),
           module: 'ansible.builtin.file',
           params: { path: '/srv/app', state: 'directory', mode: '0755' }
         }),
         taskFrom({
-          name: 'Anwendungscontainer starten',
+          name: t('tpl.docker.container'),
           module: 'community.docker.docker_container',
           params: {
             name: 'app',
@@ -1234,28 +1280,28 @@
     },
     basis: function () {
       var play = newPlay();
-      play.name = 'Grundkonfiguration und SSH-Haertung';
+      play.name = t('tpl.base.play');
       play.hosts = 'all';
       play.become = 'true';
       play.vars = [['admin_user', 'deploy']];
       play.tasks = [
         taskFrom({
-          name: 'Basis-Pakete installieren',
+          name: t('tpl.base.packages'),
           module: 'ansible.builtin.package',
           params: { name: ['sudo', 'curl', 'vim', 'unattended-upgrades'], state: 'present' }
         }),
         taskFrom({
-          name: 'Administrationsbenutzer anlegen',
+          name: t('tpl.base.user'),
           module: 'ansible.builtin.user',
           params: { name: '{{ admin_user }}', groups: ['sudo'], append: 'true', shell: '/bin/bash', create_home: 'true' }
         }),
         taskFrom({
-          name: 'SSH-Schluessel hinterlegen',
+          name: t('tpl.base.key'),
           module: 'ansible.posix.authorized_key',
           params: { user: '{{ admin_user }}', key: '{{ lookup("file", "~/.ssh/id_ed25519.pub") }}' }
         }),
         taskFrom({
-          name: 'Root-Login per SSH deaktivieren',
+          name: t('tpl.base.rootLogin'),
           module: 'ansible.builtin.lineinfile',
           params: {
             path: '/etc/ssh/sshd_config',
@@ -1263,10 +1309,10 @@
             line: 'PermitRootLogin no',
             validate: '/usr/sbin/sshd -t -f %s'
           },
-          notify: ['sshd neu starten']
+          notify: [t('tpl.base.handler')]
         }),
         taskFrom({
-          name: 'Passwort-Authentifizierung deaktivieren',
+          name: t('tpl.base.password'),
           module: 'ansible.builtin.lineinfile',
           params: {
             path: '/etc/ssh/sshd_config',
@@ -1274,13 +1320,13 @@
             line: 'PasswordAuthentication no',
             validate: '/usr/sbin/sshd -t -f %s'
           },
-          notify: ['sshd neu starten']
+          notify: [t('tpl.base.handler')]
         })
       ];
       play.handlers = [
         taskFrom({
           kind: 'handler',
-          name: 'sshd neu starten',
+          name: t('tpl.base.handler'),
           module: 'ansible.builtin.service',
           params: { name: 'sshd', state: 'restarted' }
         })
@@ -1292,7 +1338,7 @@
   function applyTemplate(key) {
     var factory = TEMPLATES[key];
     if (!factory) return;
-    if (!confirm('Vorlage laden? Der aktuelle Stand wird ersetzt.')) return;
+    if (!confirm(t('dialog.loadTemplate'))) return;
     state.plays = factory();
     state.selection = { playId: state.plays[0].id, itemId: null };
     render();
@@ -1301,6 +1347,8 @@
   /* ----------------------------------------------------------------- Setup */
 
   function init() {
+    window.AnsibleI18n.init();
+
     if (!load()) {
       state = newProject();
       state.plays = TEMPLATES.webserver();
@@ -1326,7 +1374,7 @@
       event.target.value = '';
     });
     $('btn-reset').addEventListener('click', function () {
-      if (!confirm('Alles zuruecksetzen und mit einem leeren Playbook starten?')) return;
+      if (!confirm(t('dialog.reset'))) return;
       state = newProject();
       $('filename').value = state.filename;
       render();
@@ -1337,7 +1385,40 @@
       if (value) applyTemplate(value);
     });
 
-    render();
+    window.AnsibleI18n.languages.forEach(function (code) {
+      var button = $('lang-' + code);
+      if (button) {
+        button.addEventListener('click', function () {
+          window.AnsibleI18n.setLang(code);
+        });
+      }
+    });
+    window.AnsibleI18n.onChange(applyLanguage);
+
+    // Der Info-Bereich merkt sich, ob er zugeklappt wurde.
+    var intro = $('intro');
+    if (intro) {
+      try {
+        intro.open = localStorage.getItem(INTRO_KEY) !== 'closed';
+      } catch (err) {
+        intro.open = true;
+      }
+      intro.addEventListener('toggle', function () {
+        try {
+          localStorage.setItem(INTRO_KEY, intro.open ? 'open' : 'closed');
+        } catch (err) {
+          /* Speicher kann blockiert sein. */
+        }
+      });
+    }
+    var introHide = $('intro-hide');
+    if (introHide && intro) {
+      introHide.addEventListener('click', function () {
+        intro.open = false;
+      });
+    }
+
+    applyLanguage();
   }
 
   if (document.readyState === 'loading') {
