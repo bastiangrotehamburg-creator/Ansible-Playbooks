@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ansible Playbook Builder</title>
+  <meta name="description" content="Web-Oberfläche zum Erstellen von Ansible-Playbooks im YAML-Format.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9881;</text></svg>">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⚙</span>
+      <div>
+        <h1 data-i18n="app.title">Ansible Playbook Builder</h1>
+        <p class="tagline" data-i18n="app.tagline"></p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="lang-switch" role="group" aria-label="Sprache / Language">
+        <button type="button" id="lang-de" class="lang-btn" aria-pressed="true">DE</button>
+        <button type="button" id="lang-en" class="lang-btn" aria-pressed="false">EN</button>
+      </div>
+
+      <label class="inline-field">
+        <span data-i18n="toolbar.filename"></span>
+        <input type="text" id="filename" value="playbook.yml" size="16">
+      </label>
+
+      <select id="template-select" data-i18n-title="toolbar.templateTitle">
+        <option value="" data-i18n="toolbar.template"></option>
+        <option value="leer" data-i18n="template.empty"></option>
+        <option value="webserver" data-i18n="template.webserver"></option>
+        <option value="docker" data-i18n="template.docker"></option>
+        <option value="basis" data-i18n="template.baseline"></option>
+      </select>
+
+      <button type="button" id="btn-explain" class="btn ghost" aria-pressed="false"></button>
+      <button type="button" id="btn-copy" class="btn" data-i18n="toolbar.copy"></button>
+      <button type="button" id="btn-download" class="btn primary" data-i18n="toolbar.download"></button>
+      <button type="button" id="btn-export" class="btn ghost" data-i18n="toolbar.export"
+              data-i18n-title="toolbar.exportTitle"></button>
+      <button type="button" id="btn-import" class="btn ghost" data-i18n="toolbar.import"
+              data-i18n-title="toolbar.importTitle"></button>
+      <button type="button" id="btn-reset" class="btn ghost danger" data-i18n="toolbar.reset"></button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <details class="intro" id="intro" open>
+    <summary data-i18n="intro.toggle"></summary>
+    <div class="intro-body">
+      <div class="intro-main">
+        <h2 data-i18n="intro.heading"></h2>
+        <p data-i18n="intro.body"></p>
+      </div>
+
+      <div class="intro-col">
+        <h3 data-i18n="intro.stepsHeading"></h3>
+        <ol class="intro-steps">
+          <li data-i18n="intro.step1"></li>
+          <li data-i18n="intro.step2"></li>
+          <li data-i18n="intro.step3"></li>
+          <li><span data-i18n="intro.step4"></span>
+            <code>ansible-playbook -i inventory playbook.yml</code></li>
+        </ol>
+      </div>
+
+      <div class="intro-col">
+        <h3 data-i18n="intro.noteHeading"></h3>
+        <ul class="intro-notes">
+          <li data-i18n="intro.note1"></li>
+          <li data-i18n="intro.note2"></li>
+          <li data-i18n="intro.note3"></li>
+        </ul>
+        <button type="button" id="intro-hide" class="link-btn" data-i18n="intro.hide"></button>
+      </div>
+    </div>
+  </details>
+
+  <main class="layout">
+    <section class="panel panel-tree">
+      <h2 class="panel-title" data-i18n="panel.structure"></h2>
+      <div id="tree" class="tree"></div>
+    </section>
+
+    <section class="panel panel-editor">
+      <div id="editor" class="editor"></div>
+    </section>
+
+    <section class="panel panel-output">
+      <div class="output-head">
+        <h2 class="panel-title" data-i18n="panel.preview"></h2>
+        <span id="stats" class="stats"></span>
+      </div>
+      <pre id="yaml-output" class="yaml"></pre>
+      <div id="issues" class="issues"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      <span data-i18n="footer.text"></span>
+      <code>ansible-playbook --syntax-check playbook.yml</code>
+      <span data-i18n="footer.and"></span>
+      <code>ansible-lint</code>.
+    </p>
+  </footer>
+
+  <script src="assets/i18n.js"></script>
+  <script src="assets/why.js"></script>
+  <script src="assets/yaml.js"></script>
+  <script src="assets/modules.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

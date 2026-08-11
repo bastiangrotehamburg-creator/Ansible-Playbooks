@@ -1,0 +1,5 @@
+# Von tests/e2e.test.js erzeugte Playbooks und Screenshots
+tests/output/
+
+node_modules/
+.DS_Store
